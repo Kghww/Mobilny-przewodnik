@@ -27,6 +27,11 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainApp";
 
+    private static final double BYD_CENTER_LAT = 53.1235;
+    private static final double BYD_CENTER_LON = 18.0084;
+
+    private static final double MAX_DISTANCE_METERS = 5000.0; // Limit 6 km w metrach
+
     // Moduły (klasy pomocnicze)
     private AttractionsRepository repository;
     private MapManager mapManager;
@@ -38,6 +43,9 @@ public class MainActivity extends AppCompatActivity {
 
     private ArrayList<Attraction> attractions;
     private Attraction currentZoneAttraction = null;
+
+    private View tooFarOverlay;
+    private android.widget.TextView tvTooFarMessage;
 
     // Uprawnienia
     private final ActivityResultLauncher<String> permissionLauncher = registerForActivityResult(
@@ -67,6 +75,11 @@ public class MainActivity extends AppCompatActivity {
         // Inicjalizacja MapView
         map = findViewById(R.id.map);
         mapManager = new MapManager(this, map);
+
+
+        tooFarOverlay = findViewById(R.id.tooFarOverlay);
+        tvTooFarMessage = findViewById(R.id.tvTooFarMessage);
+
 
         // 2. Wczytanie danych
         attractions = repository.loadAttractionsFromXml("attractions.xml");
@@ -162,6 +175,7 @@ public class MainActivity extends AppCompatActivity {
             while (true) {
                 GeoPoint current = mapManager.getUserLocation();
                 if (current != null) {
+                    // Sprawdzamy dystans do MIASTA i ATRAKCJI
                     checkDistances(current);
                 }
                 try { Thread.sleep(2000); } catch (InterruptedException e) { e.printStackTrace(); }
@@ -170,19 +184,49 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void checkDistances(GeoPoint current) {
+        // 1. Oblicz dystans do centrum Bydgoszczy
+        double distToCity = distance(current.getLatitude(), current.getLongitude(), BYD_CENTER_LAT, BYD_CENTER_LON);
+
+        // 2. Sprawdź czy użytkownik jest za daleko (> 20km)
+        if (distToCity > MAX_DISTANCE_METERS) {
+
+            // --- SCENARIUSZ: ZA DALEKO ---
+            runOnUiThread(() -> {
+                if (tooFarOverlay.getVisibility() != View.VISIBLE) {
+                    tooFarOverlay.setVisibility(View.VISIBLE); // Pokaż blokadę
+                }
+                // Aktualizuj tekst z liczbą kilometrów
+                int km = (int) (distToCity / 1000);
+                tvTooFarMessage.setText("Jesteś " + km + " km od centrum Bydgoszczy.\nMapka jest ukryta.");
+
+                // Ukryj ewentualny otwarty bottom sheet
+                bottomSheetManager.hide();
+            });
+
+            // WAŻNE: Jeśli jest za daleko, przerywamy funkcję tutaj.
+            // Nie sprawdzamy atrakcji, bo i tak nie ma mapy.
+            return;
+        } else {
+            // --- SCENARIUSZ: JESTEŚMY W STREFIE ---
+            runOnUiThread(() -> {
+                if (tooFarOverlay.getVisibility() == View.VISIBLE) {
+                    tooFarOverlay.setVisibility(View.GONE); // Ukryj blokadę, pokaż mapę
+                    Toast.makeText(this, "Witaj w strefie zwiedzania!", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        // 3. Jeśli jesteśmy w strefie, sprawdzamy atrakcje (Twój stary kod)
         Attraction nearby = null;
         double minDistance = Double.MAX_VALUE;
 
         for (Attraction a : attractions) {
             double dist = distance(current.getLatitude(), current.getLongitude(), a.lat, a.lon);
-
-            // Logika "jesteś w pobliżu" (< 50m)
             if (dist < 50 && dist < minDistance) {
                 minDistance = dist;
                 nearby = a;
             }
         }
-
         handleNearbyAttraction(nearby);
     }
 

@@ -7,7 +7,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
 
-import org.osmdroid.util.BoundingBox; // <--- DODANE
+import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
@@ -43,16 +43,14 @@ public class MapManager {
 
 
     private void setupMapBoundaries() {
-        // 1. Blokada przewijania poza obszar Bydgoszczy
+
         map.setScrollableAreaLimitDouble(BYDGOSZCZ_BOX);
 
-        // 2. Ograniczenie Zoomu (bardzo ważne!)
-        // Jeśli pozwolisz oddalić mapę na całą Polskę (zoom 5), a zablokujesz przesuwanie do Bydgoszczy,
-        // aplikacja będzie wyglądać dziwnie (mała kropka miasta i szare tło).
-        map.setMinZoomLevel(11.0); // Widok całego miasta
-        map.setMaxZoomLevel(19.5); // Maksymalne zbliżenie na budynek
 
-        // 3. Ustawienie startowego punktu (Centrum - Stary Rynek)
+        map.setMinZoomLevel(14.3);
+        map.setMaxZoomLevel(19.5);
+
+
         map.getController().setZoom(13.0);
         map.getController().setCenter(new GeoPoint(53.1218, 18.0000));
 
@@ -63,7 +61,6 @@ public class MapManager {
      * Konfiguruje widoczność przycisków zoomu.
      */
     public void configureZoomControls() {
-        // WYŁĄCZ wbudowane kontrolki zoomu
         map.setBuiltInZoomControls(false);
         map.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.NEVER);
     }
