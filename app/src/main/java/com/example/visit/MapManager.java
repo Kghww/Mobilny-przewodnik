@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
-
+import android.widget.Toast;
 import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.CustomZoomButtonsController;
@@ -54,12 +54,10 @@ public class MapManager {
         map.getController().setZoom(13.0);
         map.getController().setCenter(new GeoPoint(53.1218, 18.0000));
 
-        // Opcjonalnie: zablokuj rotację mapy (przydatne w apce turystycznej dla prostszej orientacji)
+
         map.setMapOrientation(0);
     }
-    /**
-     * Konfiguruje widoczność przycisków zoomu.
-     */
+
     public void configureZoomControls() {
         map.setBuiltInZoomControls(false);
         map.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.NEVER);
@@ -90,7 +88,6 @@ public class MapManager {
     public void addMarkers(ArrayList<Attraction> attractions, OnMarkerClickListener listener) {
         this.listener = listener;
 
-        // Czyścimy tylko markery atrakcji, zostawiając inne overlays
         markersMap.clear();
 
         for (Attraction a : attractions) {
@@ -141,6 +138,17 @@ public class MapManager {
         }
     }
 
+
+
+    public void recenterOnUser(double zoomLevel) {
+        GeoPoint userLocation = getUserLocation();
+        if (userLocation != null) {
+            map.getController().animateTo(userLocation);
+            map.getController().setZoom(zoomLevel);
+        } else {
+            Toast.makeText(context, "Oczekiwanie na ustalenie lokalizacji...", Toast.LENGTH_SHORT).show();
+        }
+    }
     public void onResume() {
         if (map != null) map.onResume();
     }

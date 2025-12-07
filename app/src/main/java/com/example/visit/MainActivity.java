@@ -6,9 +6,13 @@ import android.content.pm.PackageManager;
 import android.location.Location;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
-import android.widget.ImageButton; // Dodany import dla ImageButton
+import android.widget.ImageButton;
 import android.widget.Toast;
-
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import androidx.core.content.ContextCompat;
+import android.widget.ImageButton;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,7 +20,7 @@ import androidx.core.content.ContextCompat;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.util.GeoPoint;
-import org.osmdroid.views.MapView; // Dodany import dla MapView
+import org.osmdroid.views.MapView;
 
 import java.util.ArrayList;
 import android.os.Handler;
@@ -32,13 +36,11 @@ public class MainActivity extends AppCompatActivity {
 
     private static final double MAX_DISTANCE_METERS = 5000.0; // Limit 6 km w metrach
 
-    // Moduły (klasy pomocnicze)
     private AttractionsRepository repository;
     private MapManager mapManager;
     private BottomSheetManager bottomSheetManager;
     private ProgressManager progressManager;
 
-    // Dodana referencja do MapView (użyteczna w setupZoomButtons)
     private MapView map;
 
     private ArrayList<Attraction> attractions;
@@ -67,7 +69,6 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
 
-        // 1. Inicjalizacja komponentów
         repository = new AttractionsRepository(this);
         progressManager = new ProgressManager(getWindow().getDecorView());
         bottomSheetManager = new BottomSheetManager(this, findViewById(R.id.bottom_sheet));
@@ -81,20 +82,15 @@ public class MainActivity extends AppCompatActivity {
         tvTooFarMessage = findViewById(R.id.tvTooFarMessage);
 
 
-        // 2. Wczytanie danych
         attractions = repository.loadAttractionsFromXml("attractions.xml");
         progressManager.updateProgress(attractions);
 
-        // 3. Konfiguracja Mapy i Markerów
         mapManager.addMarkers(attractions, this::onMarkerClicked);
 
-        // Konfiguracja przycisków zoomu (wyłączenie wbudowanych w MapManager)
         mapManager.configureZoomControls();
 
-        // ⭐ KLUCZOWA ZMIANA: Podłączenie niestandardowych przycisków
         setupZoomButtons();
 
-        // 4. Sprawdzenie uprawnień i start
         checkPermissionAndStart();
 
         View splashOverlay = findViewById(R.id.splashOverlay);
@@ -108,15 +104,29 @@ public class MainActivity extends AppCompatActivity {
         }, 4000);
     }
 
-    /**
-     * Ustawia słuchaczy dla niestandardowych przycisków zoomu
-     * umieszczonych w prawym górnym rogu w pliku activity_main.xml.
-     */
+    private void setCircularIcon(ImageButton button, int drawableResId) {
+        if (button == null) return;
+
+        Drawable drawable = ContextCompat.getDrawable(this, drawableResId);
+
+        if (drawable instanceof BitmapDrawable) {
+            Bitmap bitmap = ((BitmapDrawable) drawable).getBitmap();
+
+            Bitmap circularBitmap = BitmapHelper.getCircularBitmap(bitmap);
+
+            int size = (int) (48 * getResources().getDisplayMetrics().density);
+            Bitmap scaledCircular = Bitmap.createScaledBitmap(circularBitmap, size, size, true);
+
+            button.setImageBitmap(scaledCircular);
+        }
+    }
+
+
     private void setupZoomButtons() {
         ImageButton zoomInButton = findViewById(R.id.zoomInButton);
         ImageButton zoomOutButton = findViewById(R.id.zoomOutButton);
-
-        // Obsługa kliknięcia dla Powiększ
+        ImageButton recenterButton = findViewById(R.id.btn_recenter);
+        setCircularIcon(recenterButton, R.drawable.lokacja);
         if (zoomInButton != null) {
             zoomInButton.setOnClickListener(v -> {
                 if (map != null) {
@@ -125,12 +135,17 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        // Obsługa kliknięcia dla Pomniejsz
         if (zoomOutButton != null) {
             zoomOutButton.setOnClickListener(v -> {
                 if (map != null) {
                     map.getController().zoomOut();
                 }
+            });
+        }
+
+        if (recenterButton != null) {
+            recenterButton.setOnClickListener(v -> {
+                mapManager.recenterOnUser(16.0);
             });
         }
     }
@@ -153,11 +168,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initLocationLogic() {
-        // Uruchamiamy warstwę lokalizacji na mapie
         mapManager.initLocationOverlay(() -> {
-            // KLUCZOWE: Używamy runOnUiThread, aby obsłużyć MapView z głównego wątku.
             runOnUiThread(() -> {
-                // Po złapaniu fixa (pierwszej lokalizacji) przybliżamy mapę
                 GeoPoint userLoc = mapManager.getUserLocation();
                 if (userLoc != null) {
                     mapManager.zoomToLocation(userLoc, 18.0);
@@ -166,7 +178,6 @@ public class MainActivity extends AppCompatActivity {
             });
         });
 
-        // Uruchamiamy wątek sprawdzania odległości
         startDistanceCheckThread();
     }
 
@@ -175,7 +186,6 @@ public class MainActivity extends AppCompatActivity {
             while (true) {
                 GeoPoint current = mapManager.getUserLocation();
                 if (current != null) {
-                    // Sprawdzamy dystans do MIASTA i ATRAKCJI
                     checkDistances(current);
                 }
                 try { Thread.sleep(2000); } catch (InterruptedException e) { e.printStackTrace(); }
@@ -184,30 +194,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void checkDistances(GeoPoint current) {
-        // 1. Oblicz dystans do centrum Bydgoszczy
         double distToCity = distance(current.getLatitude(), current.getLongitude(), BYD_CENTER_LAT, BYD_CENTER_LON);
 
-        // 2. Sprawdź czy użytkownik jest za daleko (> 20km)
         if (distToCity > MAX_DISTANCE_METERS) {
 
-            // --- SCENARIUSZ: ZA DALEKO ---
             runOnUiThread(() -> {
                 if (tooFarOverlay.getVisibility() != View.VISIBLE) {
                     tooFarOverlay.setVisibility(View.VISIBLE); // Pokaż blokadę
                 }
-                // Aktualizuj tekst z liczbą kilometrów
                 int km = (int) (distToCity / 1000);
                 tvTooFarMessage.setText("Jesteś " + km + " km od centrum Bydgoszczy.\nMapka jest ukryta.");
 
-                // Ukryj ewentualny otwarty bottom sheet
                 bottomSheetManager.hide();
             });
 
-            // WAŻNE: Jeśli jest za daleko, przerywamy funkcję tutaj.
-            // Nie sprawdzamy atrakcji, bo i tak nie ma mapy.
             return;
         } else {
-            // --- SCENARIUSZ: JESTEŚMY W STREFIE ---
             runOnUiThread(() -> {
                 if (tooFarOverlay.getVisibility() == View.VISIBLE) {
                     tooFarOverlay.setVisibility(View.GONE); // Ukryj blokadę, pokaż mapę
@@ -216,7 +218,6 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        // 3. Jeśli jesteśmy w strefie, sprawdzamy atrakcje (Twój stary kod)
         Attraction nearby = null;
         double minDistance = Double.MAX_VALUE;
 
@@ -232,20 +233,16 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleNearbyAttraction(Attraction nearby) {
         if (nearby != null) {
-            // Jeśli weszliśmy w nową strefę
             if (currentZoneAttraction != nearby) {
                 currentZoneAttraction = nearby;
 
-                // Jeśli nieodkryte -> odkryj
                 if (!nearby.isVisited) {
                     unlockAttraction(nearby);
                 }
 
-                // Pokaż panel (false = nie można zamknąć dopóki tam jesteś)
                 runOnUiThread(() -> bottomSheetManager.show(nearby, false));
             }
         } else {
-            // Jeśli wyszliśmy ze strefy
             if (currentZoneAttraction != null) {
                 currentZoneAttraction = null;
                 runOnUiThread(() -> bottomSheetManager.hide());
@@ -255,17 +252,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void unlockAttraction(Attraction attraction) {
         attraction.isVisited = true;
-        repository.saveVisited(attraction.name); // Zapis do pamięci telefonu
+        repository.saveVisited(attraction.name);
 
-        // Działania na UI muszą być w głównym wątku!
         runOnUiThread(() -> {
             Toast.makeText(this, "ODKRYTO: " + attraction.name + "!", Toast.LENGTH_LONG).show();
-            mapManager.refreshMarker(attraction); // Odśwież ikonę na mapie
-            progressManager.updateProgress(attractions); // Odśwież pasek postępu
+            mapManager.refreshMarker(attraction);
+            progressManager.updateProgress(attractions);
         });
     }
 
-    // Pomocnicza metoda obliczania odległości
     private double distance(double lat1, double lon1, double lat2, double lon2) {
         float[] results = new float[1];
         Location.distanceBetween(lat1, lon1, lat2, lon2, results);

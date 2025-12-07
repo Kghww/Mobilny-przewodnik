@@ -28,7 +28,6 @@ public class BitmapHelper {
         paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
         canvas.drawBitmap(bitmap, null, rect, paint);
 
-        // Opcjonalnie: biała obwódka
         paint.setXfermode(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(android.graphics.Color.WHITE);

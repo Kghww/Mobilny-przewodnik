@@ -44,11 +44,9 @@ public class FamousPathManager {
     private void hideAttractionMarkers() {
         hiddenMarkers.clear();
 
-        // Przechodzimy przez wszystkie overlay na mapie
         for (int i = 0; i < mapView.getOverlays().size(); i++) {
             if (mapView.getOverlays().get(i) instanceof Marker) {
                 Marker marker = (Marker) mapView.getOverlays().get(i);
-                // Ukrywamy tylko znaczniki atrakcji (te z tytułem)
                 if (marker.getTitle() != null && !marker.getTitle().isEmpty()) {
                     hiddenMarkers.add(marker);
                     marker.setVisible(false);

@@ -1,4 +1,4 @@
-package com.example.visit; // Upewnij się, że pakiet jest zgodny z Twoim projektem
+package com.example.visit;
 
 import android.view.View;
 import android.widget.TextView;
@@ -10,9 +10,7 @@ public class ProgressManager {
     private final CircularProgressIndicator progressIndicator;
     private final TextView progressText;
 
-    // Konstruktor przyjmuje główny widok (root), żeby znaleźć w nim elementy paska postępu
     public ProgressManager(View rootView) {
-        // Szukamy ID zdefiniowanych w pliku layout_progress.xml
         progressIndicator = rootView.findViewById(R.id.progress_indicator);
         progressText = rootView.findViewById(R.id.progress_text);
     }
@@ -31,19 +29,16 @@ public class ProgressManager {
         int total = attractions.size();
         int visitedCount = 0;
 
-        // Zliczamy ile atrakcji ma flagę isVisited = true
         for (Attraction a : attractions) {
             if (a.isVisited) {
                 visitedCount++;
             }
         }
 
-        // Aktualizacja tekstu (np. "3/10")
         if (progressText != null) {
             progressText.setText(visitedCount + "/" + total);
         }
 
-        // Aktualizacja paska graficznego (procenty)
         if (progressIndicator != null) {
             int percentage = (int) (((double) visitedCount / total) * 100);
             progressIndicator.setProgress(percentage);

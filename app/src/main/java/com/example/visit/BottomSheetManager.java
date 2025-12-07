@@ -14,7 +14,6 @@ public class BottomSheetManager {
     private final Button btnDetails;
 
     public BottomSheetManager(Activity activity, View bottomSheetView) {
-        // Ustawienie wysokości na 2/3 ekranu
         int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
         bottomSheetView.getLayoutParams().height = (int) (screenHeight * 0.66);
         bottomSheetView.requestLayout();
@@ -44,7 +43,7 @@ public class BottomSheetManager {
         });
 
         btnVR.setOnClickListener(v ->
-                Toast.makeText(activity, "Tryb VR wkrótce...", Toast.LENGTH_SHORT).show());
+                Toast.makeText(activity, "Tryb AR wkrótce...", Toast.LENGTH_SHORT).show());
     }
 
     public void show(Attraction attraction, boolean allowHide) {
